@@ -138,6 +138,12 @@
     "alertSend": "Something went wrong while sending. Please try again.",
     "alertNetwork": "Network error. Please try again.",
     "alertRateLimited": "Too many attempts. Please wait a minute before trying again.",
+    "confirm": {
+      "title": "Check your request",
+      "subtitle": "Review your details before sending.",
+      "edit": "Edit",
+      "send": "Confirm and send"
+    },
     "autoReply": {
       "subject": "We received your request — Novalead",
       "greeting": "Hello {name},",

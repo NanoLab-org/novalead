@@ -138,6 +138,12 @@
     "alertSend": "Erreur lors de l'envoi. Veuillez réessayer.",
     "alertNetwork": "Erreur réseau. Veuillez réessayer.",
     "alertRateLimited": "Trop de tentatives. Veuillez patienter une minute avant de réessayer.",
+    "confirm": {
+      "title": "Vérifiez votre demande",
+      "subtitle": "Relisez vos informations avant l'envoi.",
+      "edit": "Modifier",
+      "send": "Confirmer et envoyer"
+    },
     "autoReply": {
       "subject": "Nous avons bien reçu votre demande — Novalead",
       "greeting": "Bonjour {name},",
