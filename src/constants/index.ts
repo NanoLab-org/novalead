@@ -18,7 +18,7 @@ export const navLinks = [
 // Values (phone/email/hours) are locale-invariant and stay here.
 export const contactInfo = [
   { key: "tel", value: "+216 XX XXX XXX" },
-  { key: "email", value: "contact@novalead.tn" },
+  { key: "email", value: "contact@novalead.net" },
   { key: "whatsapp", value: "+216 XX XXX XXX" },
 ];
 

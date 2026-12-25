@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CATEGORIES } from "@/constants";
 import Reveal from "@/components/ui/Reveal";
 
@@ -58,6 +58,26 @@ function Field({
   );
 }
 
+/**
+ * Spam trap. Hidden with a class rather than type="hidden" (bots skip those),
+ * out of the tab order and out of the accessibility tree, so no real visitor
+ * can reach it. Anything typed here means the submission is a bot's.
+ */
+function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <input
+      type="text"
+      name="website"
+      tabIndex={-1}
+      autoComplete="off"
+      className="hidden"
+      aria-hidden="true"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
 function SuccessPanel({ onReset }: { onReset: () => void }) {
   const t = useTranslations("Contact");
   return (
@@ -79,7 +99,11 @@ function SuccessPanel({ onReset }: { onReset: () => void }) {
 export default function ContactPage() {
   const t = useTranslations("Contact");
   const tf = useTranslations("Formations");
+  const locale = useLocale();
   const [tab, setTab] = useState<Tab>("b2c");
+  // Kept out of b2c/b2b on purpose: the honeypot must never be reset or
+  // rendered alongside the real fields.
+  const [website, setWebsite] = useState("");
   const [b2c, setB2c] = useState<B2CFields>(B2C_INIT);
   const [b2b, setB2b] = useState<B2BFields>(B2B_INIT);
   const [b2cErr, setB2cErr] = useState<Partial<B2CFields>>({});
@@ -139,10 +163,11 @@ export default function ContactPage() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "b2c", ...b2c }),
+        body: JSON.stringify({ type: "b2c", ...b2c, website, locale }),
       });
       const data = await res.json();
       if (data.success) setSubmitted(true);
+      else if (res.status === 429) alert(t("alertRateLimited"));
       else alert(t("alertSend"));
     } catch {
       alert(t("alertNetwork"));
@@ -160,10 +185,11 @@ export default function ContactPage() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "b2b", ...b2b }),
+        body: JSON.stringify({ type: "b2b", ...b2b, website, locale }),
       });
       const data = await res.json();
       if (data.success) setSubmitted(true);
+      else if (res.status === 429) alert(t("alertRateLimited"));
       else alert(t("alertSend"));
     } catch {
       alert(t("alertNetwork"));
@@ -265,6 +291,8 @@ export default function ContactPage() {
                   <textarea className={`${inputCls(b2cErr.message)} resize-none`} placeholder={t("b2c.messagePlaceholder")} value={b2c.message} onChange={b2cChange("message")} rows={4} />
                 </Field>
 
+                <Honeypot value={website} onChange={setWebsite} />
+
                 <button type="submit" disabled={loading} className="w-full py-2.5 px-4 bg-primary text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity mt-6">
                   {loading ? t("sending") : t("b2c.submit")}
                 </button>
@@ -322,6 +350,8 @@ export default function ContactPage() {
                 <Field label={t("b2b.specificNeed")} required error={b2bErr.message}>
                   <textarea className={`${inputCls(b2bErr.message)} resize-none`} placeholder={t("b2b.messagePlaceholder")} value={b2b.message} onChange={b2bChange("message")} rows={4} />
                 </Field>
+
+                <Honeypot value={website} onChange={setWebsite} />
 
                 <button type="submit" disabled={loading} className="w-full py-2.5 px-4 bg-primary text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity mt-6">
                   {loading ? t("sending") : t("b2b.submit")}

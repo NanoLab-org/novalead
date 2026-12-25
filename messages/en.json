@@ -137,6 +137,13 @@
     "selectFormation": "Select a program",
     "alertSend": "Something went wrong while sending. Please try again.",
     "alertNetwork": "Network error. Please try again.",
+    "alertRateLimited": "Too many attempts. Please wait a minute before trying again.",
+    "autoReply": {
+      "subject": "We received your request — Novalead",
+      "greeting": "Hello {name},",
+      "body": "Thank you for reaching out. Our team has received your request and will get back to you within 24 business hours. Here is a copy of your message:",
+      "signature": "Talk soon,\nThe Novalead team"
+    },
     "errors": {
       "required": "Required field",
       "invalidEmail": "Invalid email address",

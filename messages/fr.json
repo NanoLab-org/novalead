@@ -137,6 +137,13 @@
     "selectFormation": "Sélectionner une formation",
     "alertSend": "Erreur lors de l'envoi. Veuillez réessayer.",
     "alertNetwork": "Erreur réseau. Veuillez réessayer.",
+    "alertRateLimited": "Trop de tentatives. Veuillez patienter une minute avant de réessayer.",
+    "autoReply": {
+      "subject": "Nous avons bien reçu votre demande — Novalead",
+      "greeting": "Bonjour {name},",
+      "body": "Merci de nous avoir contactés. Notre équipe a bien reçu votre demande et vous répondra sous 24 heures ouvrées. Voici une copie de votre message :",
+      "signature": "À très bientôt,\nL'équipe Novalead"
+    },
     "errors": {
       "required": "Champ requis",
       "invalidEmail": "Adresse email invalide",
