@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CATEGORIES } from "@/constants";
 import Reveal from "@/components/ui/Reveal";
+import ConfirmDialog, { type ConfirmRow } from "@/components/ui/ConfirmDialog";
 
 type Tab = "b2c" | "b2b";
 
@@ -58,6 +59,26 @@ function Field({
   );
 }
 
+/**
+ * Spam trap. Hidden with a class rather than type="hidden" (bots skip those),
+ * out of the tab order and out of the accessibility tree, so no real visitor
+ * can reach it. Anything typed here means the submission is a bot's.
+ */
+function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <input
+      type="text"
+      name="website"
+      tabIndex={-1}
+      autoComplete="off"
+      className="hidden"
+      aria-hidden="true"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
 function SuccessPanel({ onReset }: { onReset: () => void }) {
   const t = useTranslations("Contact");
   return (
@@ -79,13 +100,19 @@ function SuccessPanel({ onReset }: { onReset: () => void }) {
 export default function ContactPage() {
   const t = useTranslations("Contact");
   const tf = useTranslations("Formations");
+  const locale = useLocale();
   const [tab, setTab] = useState<Tab>("b2c");
+  // Kept out of b2c/b2b on purpose: the honeypot must never be reset or
+  // rendered alongside the real fields.
+  const [website, setWebsite] = useState("");
   const [b2c, setB2c] = useState<B2CFields>(B2C_INIT);
   const [b2b, setB2b] = useState<B2BFields>(B2B_INIT);
   const [b2cErr, setB2cErr] = useState<Partial<B2CFields>>({});
   const [b2bErr, setB2bErr] = useState<Partial<B2BFields>>({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Submitting opens a review step; nothing is sent until it is confirmed.
+  const [confirming, setConfirming] = useState(false);
 
   function validateB2C(f: B2CFields): Partial<B2CFields> {
     const e: Partial<B2CFields> = {};
@@ -111,6 +138,7 @@ export default function ContactPage() {
 
   function switchTab(next: Tab) {
     setTab(next);
+    setConfirming(false);
     setSubmitted(false);
     setB2cErr({});
     setB2bErr({});
@@ -130,19 +158,34 @@ export default function ContactPage() {
     };
   }
 
-  async function submitB2C(e: React.FormEvent) {
+  // Submitting only validates and opens the review dialog.
+  function submitB2C(e: React.FormEvent) {
     e.preventDefault();
     const err = validateB2C(b2c);
     if (Object.keys(err).length) { setB2cErr(err); return; }
+    setConfirming(true);
+  }
+
+  function submitB2B(e: React.FormEvent) {
+    e.preventDefault();
+    const err = validateB2B(b2b);
+    if (Object.keys(err).length) { setB2bErr(err); return; }
+    setConfirming(true);
+  }
+
+  // Confirming in the dialog is what actually sends.
+  async function send() {
+    const payload = tab === "b2c" ? { type: "b2c", ...b2c } : { type: "b2b", ...b2b };
     setLoading(true);
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "b2c", ...b2c }),
+        body: JSON.stringify({ ...payload, website, locale }),
       });
       const data = await res.json();
-      if (data.success) setSubmitted(true);
+      if (data.success) { setConfirming(false); setSubmitted(true); }
+      else if (res.status === 429) alert(t("alertRateLimited"));
       else alert(t("alertSend"));
     } catch {
       alert(t("alertNetwork"));
@@ -151,25 +194,34 @@ export default function ContactPage() {
     }
   }
 
-  async function submitB2B(e: React.FormEvent) {
-    e.preventDefault();
-    const err = validateB2B(b2b);
-    if (Object.keys(err).length) { setB2bErr(err); return; }
-    setLoading(true);
-    try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "b2b", ...b2b }),
-      });
-      const data = await res.json();
-      if (data.success) setSubmitted(true);
-      else alert(t("alertSend"));
-    } catch {
-      alert(t("alertNetwork"));
-    } finally {
-      setLoading(false);
-    }
+  // What the review dialog lists, in the order the fields appear in the form.
+  function confirmRows(): ConfirmRow[] {
+    const dash = "\u2014";
+    const formationLabel = (id: string) =>
+      !id ? dash : id === "autre" ? t("formationOptions.autre") : tf(`items.${id}.titre`);
+    const domaineLabel = (id: string) =>
+      !id ? dash : id === "multiple" ? t("domainOptions.multiple") : tf(`categories.${id}.label`);
+
+    return tab === "b2c"
+      ? [
+          { label: t("b2c.firstName"), value: b2c.prenom },
+          { label: t("b2c.lastName"), value: b2c.nom },
+          { label: t("b2c.email"), value: b2c.email },
+          { label: t("b2c.phone"), value: b2c.telephone || dash },
+          { label: t("b2c.formation"), value: formationLabel(b2c.formation) },
+          { label: t("b2c.message"), value: b2c.message },
+        ]
+      : [
+          { label: t("b2b.company"), value: b2b.entreprise },
+          { label: t("b2b.sector"), value: b2b.secteur || dash },
+          { label: t("b2b.contactFirstName"), value: b2b.prenomContact },
+          { label: t("b2b.contactLastName"), value: b2b.nomContact },
+          { label: t("b2b.email"), value: b2b.email },
+          { label: t("b2b.phone"), value: b2b.telephone },
+          { label: t("b2b.peopleToTrain"), value: b2b.nbPersonnes || dash },
+          { label: t("b2b.domain"), value: domaineLabel(b2b.domaine) },
+          { label: t("b2b.specificNeed"), value: b2b.message },
+        ];
   }
 
   function reset() {
@@ -265,6 +317,8 @@ export default function ContactPage() {
                   <textarea className={`${inputCls(b2cErr.message)} resize-none`} placeholder={t("b2c.messagePlaceholder")} value={b2c.message} onChange={b2cChange("message")} rows={4} />
                 </Field>
 
+                <Honeypot value={website} onChange={setWebsite} />
+
                 <button type="submit" disabled={loading} className="w-full py-2.5 px-4 bg-primary text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity mt-6">
                   {loading ? t("sending") : t("b2c.submit")}
                 </button>
@@ -323,6 +377,8 @@ export default function ContactPage() {
                   <textarea className={`${inputCls(b2bErr.message)} resize-none`} placeholder={t("b2b.messagePlaceholder")} value={b2b.message} onChange={b2bChange("message")} rows={4} />
                 </Field>
 
+                <Honeypot value={website} onChange={setWebsite} />
+
                 <button type="submit" disabled={loading} className="w-full py-2.5 px-4 bg-primary text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity mt-6">
                   {loading ? t("sending") : t("b2b.submit")}
                 </button>
@@ -331,6 +387,19 @@ export default function ContactPage() {
           </div>
         </Reveal>
       </section>
+
+      <ConfirmDialog
+        open={confirming}
+        title={t("confirm.title")}
+        subtitle={t("confirm.subtitle")}
+        rows={confirmRows()}
+        confirmLabel={t("confirm.send")}
+        cancelLabel={t("confirm.edit")}
+        loading={loading}
+        loadingLabel={t("sending")}
+        onConfirm={send}
+        onCancel={() => setConfirming(false)}
+      />
     </div>
   );
 }
