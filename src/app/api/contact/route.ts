@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     to: contactToEmail(),
     replyTo: submission.email,
     subject: notificationSubject(submission),
-    html: buildNotificationHtml(submission),
+    html: await buildNotificationHtml(submission),
   });
 
   if (!notification.ok) {
@@ -100,4 +100,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ success: true });
 }
+
 

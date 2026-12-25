@@ -22,6 +22,9 @@ const DEFAULT_FROM = "Novalead <noreply@novalead.net>";
 export const contactToEmail = () => process.env.CONTACT_TO_EMAIL || DEFAULT_TO;
 const contactFromEmail = () => process.env.CONTACT_FROM_EMAIL || DEFAULT_FROM;
 
+/** The team reads the notification; it stays French regardless of the visitor. */
+const NOTIFICATION_LOCALE = "fr" as const;
+
 export type ContactType = "b2c" | "b2b";
 
 /** Every field trimmed by the route; optional ones arrive as "". */
@@ -141,7 +144,39 @@ export function notificationSubject(s: ContactSubmission): string {
   return `[Novalead B2C] Nouvelle demande — ${submitterName(s)}${formation}`;
 }
 
-export function buildNotificationHtml(s: ContactSubmission): string {
+/**
+ * The <select> fields post ids ("2", "fibre"), not labels. Resolve them against
+ * the Formations catalog so the inbox reads a program name instead of a number.
+ * Always in French: the notification is written for the team, whatever language
+ * the visitor browsed in. Unknown ids fall through to the raw value.
+ */
+async function choiceLabels(s: ContactSubmission) {
+  const tFormations = await getTranslations({ locale: NOTIFICATION_LOCALE, namespace: "Formations" });
+  const tContact = await getTranslations({ locale: NOTIFICATION_LOCALE, namespace: "Contact" });
+
+  const formationKey = `items.${s.formation}.titre`;
+  const domaineKey = `categories.${s.domaine}.label`;
+
+  return {
+    formation: !s.formation
+      ? ""
+      : s.formation === "autre"
+        ? tContact("formationOptions.autre")
+        : tFormations.has(formationKey)
+          ? tFormations(formationKey)
+          : s.formation,
+    domaine: !s.domaine
+      ? ""
+      : s.domaine === "multiple"
+        ? tContact("domainOptions.multiple")
+        : tFormations.has(domaineKey)
+          ? tFormations(domaineKey)
+          : s.domaine,
+  };
+}
+
+export async function buildNotificationHtml(s: ContactSubmission): Promise<string> {
+  const label = await choiceLabels(s);
   const rows =
     s.type === "b2c"
       ? [
@@ -150,7 +185,7 @@ export function buildNotificationHtml(s: ContactSubmission): string {
           row("Nom", s.nom),
           row("Email", s.email),
           row("Téléphone", s.telephone),
-          row("Formation souhaitée", s.formation),
+          row("Formation souhaitée", label.formation),
           row("Message", s.message),
         ]
       : [
@@ -161,7 +196,7 @@ export function buildNotificationHtml(s: ContactSubmission): string {
           row("Email", s.email),
           row("Téléphone", s.telephone),
           row("Personnes à former", s.nbPersonnes),
-          row("Domaine", s.domaine),
+          row("Domaine", label.domaine),
           row("Besoin spécifique", s.message),
         ];
 
